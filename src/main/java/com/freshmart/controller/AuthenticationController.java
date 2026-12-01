@@ -1,0 +1,168 @@
+package com.freshmart.controller;
+
+import com.freshmart.model.AdminModel;
+import com.freshmart.model.Customer;
+import com.freshmart.model.CustomerModel;
+import com.freshmart.model.User;
+
+import java.sql.SQLException;
+
+public class AuthenticationController {
+
+    private final AdminModel adminModel;
+    private final CustomerModel customerModel;
+
+    private User currentUser;
+
+    public AuthenticationController() {
+
+        adminModel = new AdminModel();
+        customerModel = new CustomerModel();
+    }
+
+    public boolean loginAdmin(String username,
+                              String password)
+            throws SQLException {
+
+        currentUser = null;
+
+        currentUser = adminModel.login(
+                username, password);
+
+        return currentUser != null;
+    }
+
+    public boolean loginCustomer(String email,
+                                 String password)
+            throws SQLException {
+
+        currentUser = null;
+
+        currentUser = customerModel.login(
+                email, password);
+
+        return currentUser != null;
+    }
+
+    public Customer registerCustomer(
+            String nic,
+            String fullName,
+            String contactNumber,
+            String deliveryAddress,
+            String email,
+            String password,
+            String confirmation)
+            throws SQLException {
+
+        return customerModel.registerCustomer(
+                nic,
+                fullName,
+                contactNumber,
+                deliveryAddress,
+                email,
+                password,
+                confirmation
+        );
+    }
+
+    // Retrieve the latest profile of the logged-in customer.
+    public Customer getCustomerProfile()
+            throws SQLException {
+
+        Customer customer = requireCustomer();
+
+        Customer savedCustomer = customerModel.findById(
+                customer.getUserId());
+
+        if (savedCustomer == null) {
+
+            logout();
+
+            throw new IllegalStateException(
+                    "Customer account was not found.");
+        }
+
+        currentUser = savedCustomer;
+
+        return savedCustomer;
+    }
+
+    // Update the profile of the logged-in customer.
+    public Customer updateCustomerProfile(
+            String fullName,
+            String contactNumber,
+            String deliveryAddress,
+            String email)
+            throws SQLException {
+
+        Customer customer = requireCustomer();
+
+        Customer updatedCustomer =
+                customerModel.updateProfile(
+                        customer.getUserId(),
+                        fullName,
+                        contactNumber,
+                        deliveryAddress,
+                        email
+                );
+
+        currentUser = updatedCustomer;
+
+        return updatedCustomer;
+    }
+
+    // Change the password of the logged-in customer.
+    public void changeCustomerPassword(
+            String currentPassword,
+            String newPassword,
+            String confirmation)
+            throws SQLException {
+
+        Customer customer = requireCustomer();
+
+        customerModel.changePassword(
+                customer.getUserId(),
+                currentPassword,
+                newPassword,
+                confirmation
+        );
+
+        logout();
+    }
+
+    // Restrict customer operations to logged-in customers.
+    private Customer requireCustomer() {
+
+        if (!(currentUser instanceof Customer customer)) {
+
+            throw new IllegalStateException(
+                    "Please log in as a customer.");
+        }
+
+        return customer;
+    }
+
+    public User getCurrentUser() {
+        return currentUser;
+    }
+
+    public boolean isLoggedIn() {
+        return currentUser != null;
+    }
+
+    public boolean isAdmin() {
+
+        return currentUser != null &&
+                "ADMIN".equals(currentUser.getRole());
+    }
+
+    public boolean isCustomer() {
+
+        return currentUser != null &&
+                "CUSTOMER".equals(currentUser.getRole());
+    }
+
+    public void logout() {
+        currentUser = null;
+    }
+}
