@@ -28,7 +28,7 @@ public final class IdGenerator {
             try {
                 String updateSql = """
                         UPDATE id_sequences
-                        SET last_value = last_value + 1
+                        SET `last_value` = `last_value` + 1
                         WHERE sequence_name = ?
                         """;
 
@@ -45,7 +45,7 @@ public final class IdGenerator {
                 }
 
                 String selectSql = """
-                        SELECT last_value
+                        SELECT `last_value`
                         FROM id_sequences
                         WHERE sequence_name = ?
                         """;
