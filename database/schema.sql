@@ -193,3 +193,23 @@ VALUES
                          minimum_order_value = VALUES(minimum_order_value),
                          discount_rate = VALUES(discount_rate),
                          tax_rate = VALUES(tax_rate);
+
+
+-- Maintain unique record ID sequences
+CREATE TABLE IF NOT EXISTS id_sequences (
+                                            sequence_name VARCHAR(20) PRIMARY KEY,
+    last_value BIGINT NOT NULL DEFAULT 0,
+
+    CHECK (last_value >= 0)
+    ) ENGINE=InnoDB;
+
+INSERT IGNORE INTO id_sequences (
+    sequence_name,
+    last_value
+)
+VALUES
+    ('ADMIN', 0),
+    ('CUSTOMER', 0),
+    ('PRODUCT', 0),
+    ('ORDER', 0),
+    ('INVOICE', 0);
