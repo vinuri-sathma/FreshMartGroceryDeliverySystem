@@ -69,6 +69,9 @@ public class OrderModel {
         String orderId =
                 IdGenerator.generateId(IdType.ORDER);
 
+        String invoiceId =
+                IdGenerator.generateId(IdType.INVOICE);
+
         try (Connection connection =
                      DatabaseConnection.getConnection()) {
 
@@ -147,6 +150,15 @@ public class OrderModel {
 
                 deductStock(connection, validatedItems);
 
+                // Generate the invoice within the order transaction.
+                Invoice invoice = new Invoice(
+                        invoiceId,
+                        order,
+                        order.getOrderDate()
+                );
+
+                insertInvoice(connection, invoice);
+
                 connection.commit();
 
                 return order;
@@ -156,6 +168,43 @@ public class OrderModel {
                 rollback(connection, exception);
 
                 throw exception;
+            }
+        }
+    }
+
+    private void insertInvoice(
+            Connection connection,
+            Invoice invoice)
+            throws SQLException {
+
+        String sql = """
+            INSERT INTO invoices (
+                invoice_id,
+                order_id,
+                issued_date
+            )
+            VALUES (?, ?, ?)
+            """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setString(
+                    1, invoice.getInvoiceId());
+
+            statement.setString(
+                    2, invoice.getOrder().getOrderId());
+
+            statement.setTimestamp(
+                    3, Timestamp.valueOf(
+                            invoice.getIssuedDate()));
+
+            int affectedRows = statement.executeUpdate();
+
+            if (affectedRows != 1) {
+
+                throw new SQLException(
+                        "Failed to generate invoice.");
             }
         }
     }
