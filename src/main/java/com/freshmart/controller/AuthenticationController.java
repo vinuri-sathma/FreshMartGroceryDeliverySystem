@@ -3,6 +3,7 @@ package com.freshmart.controller;
 import com.freshmart.model.AdminModel;
 import com.freshmart.model.Customer;
 import com.freshmart.model.CustomerModel;
+import com.freshmart.model.ShoppingCart;
 import com.freshmart.model.User;
 
 import java.sql.SQLException;
@@ -11,6 +12,7 @@ public class AuthenticationController {
 
     private final AdminModel adminModel;
     private final CustomerModel customerModel;
+    private final ShoppingCart shoppingCart;
 
     private User currentUser;
 
@@ -18,13 +20,14 @@ public class AuthenticationController {
 
         adminModel = new AdminModel();
         customerModel = new CustomerModel();
+        shoppingCart = new ShoppingCart();
     }
 
     public boolean loginAdmin(String username,
                               String password)
             throws SQLException {
 
-        currentUser = null;
+        logout();
 
         currentUser = adminModel.login(
                 username, password);
@@ -36,7 +39,7 @@ public class AuthenticationController {
                                  String password)
             throws SQLException {
 
-        currentUser = null;
+        logout();
 
         currentUser = customerModel.login(
                 email, password);
@@ -130,7 +133,6 @@ public class AuthenticationController {
         logout();
     }
 
-    // Restrict customer operations to logged-in customers.
     private Customer requireCustomer() {
 
         if (!(currentUser instanceof Customer customer)) {
@@ -140,6 +142,14 @@ public class AuthenticationController {
         }
 
         return customer;
+    }
+
+    // Provide the cart only within the controller package.
+    ShoppingCart getShoppingCart() {
+
+        requireCustomer();
+
+        return shoppingCart;
     }
 
     public User getCurrentUser() {
@@ -162,7 +172,10 @@ public class AuthenticationController {
                 "CUSTOMER".equals(currentUser.getRole());
     }
 
+    // Clear customer session data when logging out.
     public void logout() {
+
+        shoppingCart.clear();
         currentUser = null;
     }
 }

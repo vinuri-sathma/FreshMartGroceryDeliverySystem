@@ -22,18 +22,25 @@ public class ShoppingCart {
 
         String productId = product.getProductId();
 
+        int newQuantity = quantity;
+
         if (items.containsKey(productId)) {
+
             CartItem existingItem = items.get(productId);
 
-            int newQuantity = Math.addExact(
-                    existingItem.getQuantity(), quantity);
+            try {
+                newQuantity = Math.addExact(
+                        existingItem.getQuantity(), quantity);
 
-            items.put(productId,
-                    new CartItem(product, newQuantity));
-        } else {
-            items.put(productId,
-                    new CartItem(product, quantity));
+            } catch (ArithmeticException exception) {
+
+                throw new IllegalArgumentException(
+                        "Requested quantity is too large.");
+            }
         }
+
+        items.put(productId,
+                new CartItem(copyProduct(product), newQuantity));
     }
 
     public void updateQuantity(String productId, int quantity) {
@@ -48,16 +55,63 @@ public class ShoppingCart {
         item.setQuantity(quantity);
     }
 
+    // Update a cart item using the latest product information.
+    public void updateProduct(Product product, int quantity) {
+
+        if (product == null) {
+            throw new IllegalArgumentException(
+                    "Product is required.");
+        }
+
+        String productId = product.getProductId();
+
+        if (!items.containsKey(productId)) {
+            throw new IllegalArgumentException(
+                    "Product not found in cart.");
+        }
+
+        items.put(productId,
+                new CartItem(copyProduct(product), quantity));
+    }
+
     public void removeProduct(String productId) {
         items.remove(productId);
     }
 
+    public boolean containsProduct(String productId) {
+        return items.containsKey(productId);
+    }
+
+    public int getQuantity(String productId) {
+
+        CartItem item = items.get(productId);
+
+        return item == null ? 0 : item.getQuantity();
+    }
+
+    // Return copies to protect the internal cart data.
     public List<CartItem> getItems() {
-        return List.copyOf(items.values());
+
+        return items.values().stream()
+                .map(item -> new CartItem(
+                        copyProduct(item.getProduct()),
+                        item.getQuantity()))
+                .toList();
     }
 
     public int getItemCount() {
         return items.size();
+    }
+
+    public long getTotalQuantity() {
+
+        long totalQuantity = 0;
+
+        for (CartItem item : items.values()) {
+            totalQuantity += item.getQuantity();
+        }
+
+        return totalQuantity;
     }
 
     public boolean isEmpty() {
@@ -78,5 +132,16 @@ public class ShoppingCart {
         }
 
         return total;
+    }
+
+    private Product copyProduct(Product product) {
+
+        return new Product(
+                product.getProductId(),
+                product.getProductName(),
+                product.getCategory(),
+                product.getUnitPrice(),
+                product.getStockQuantity()
+        );
     }
 }
