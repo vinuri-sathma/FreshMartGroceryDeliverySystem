@@ -23,6 +23,28 @@ public class AuthenticationController {
         shoppingCart = new ShoppingCart();
     }
 
+    // Authenticate customers and administrators through one login.
+    public boolean login(String identifier, String password)
+            throws SQLException {
+
+        if (identifier == null || identifier.isBlank()
+                || password == null || password.isEmpty()) {
+
+            logout();
+
+            return false;
+        }
+
+        identifier = identifier.trim();
+
+        if (identifier.contains("@")) {
+
+            return loginCustomer(identifier, password);
+        }
+
+        return loginAdmin(identifier, password);
+    }
+
     public boolean loginAdmin(String username,
                               String password)
             throws SQLException {
