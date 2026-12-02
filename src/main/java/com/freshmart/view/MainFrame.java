@@ -12,6 +12,12 @@ import java.awt.*;
 
 public class MainFrame extends JFrame {
 
+    private static final Dimension AUTH_MINIMUM_SIZE =
+            new Dimension(1000, 650);
+
+    private static final Dimension DASHBOARD_MINIMUM_SIZE =
+            new Dimension(1280, 750);
+
     private final AuthenticationController
             authenticationController;
 
@@ -61,7 +67,7 @@ public class MainFrame extends JFrame {
 
         setSize(1280, 800);
 
-        setMinimumSize(new Dimension(1000, 650));
+        setMinimumSize(AUTH_MINIMUM_SIZE);
 
         setLocationRelativeTo(null);
 
@@ -72,6 +78,8 @@ public class MainFrame extends JFrame {
 
         authenticationController.logout();
 
+        setMinimumSize(AUTH_MINIMUM_SIZE);
+
         showScreen(
                 "WELCOME",
                 new WelcomePanel(this));
@@ -81,6 +89,8 @@ public class MainFrame extends JFrame {
 
         authenticationController.logout();
 
+        setMinimumSize(AUTH_MINIMUM_SIZE);
+
         showScreen(
                 "LOGIN",
                 new LoginPanel(this));
@@ -89,6 +99,8 @@ public class MainFrame extends JFrame {
     public void showRegistration() {
 
         authenticationController.logout();
+
+        setMinimumSize(AUTH_MINIMUM_SIZE);
 
         showScreen(
                 "REGISTRATION",
@@ -117,14 +129,26 @@ public class MainFrame extends JFrame {
         if (!authenticationController.isAdmin()) {
 
             showWelcome();
-
             return;
+        }
+
+        setMinimumSize(DASHBOARD_MINIMUM_SIZE);
+
+        if (getWidth() < DASHBOARD_MINIMUM_SIZE.width
+                || getHeight() < DASHBOARD_MINIMUM_SIZE.height) {
+
+            setSize(
+                    Math.max(getWidth(),
+                            DASHBOARD_MINIMUM_SIZE.width),
+                    Math.max(getHeight(),
+                            DASHBOARD_MINIMUM_SIZE.height));
+
+            setLocationRelativeTo(null);
         }
 
         showScreen(
                 "ADMIN_DASHBOARD",
-                createDashboardPanel(
-                        "Administrator Dashboard"));
+                new AdminDashboardView(this));
     }
 
     public void showCustomerDashboard() {
