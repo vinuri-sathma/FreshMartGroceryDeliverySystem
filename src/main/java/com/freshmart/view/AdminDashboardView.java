@@ -23,6 +23,7 @@ public class AdminDashboardView extends JPanel {
     private JPanel pageContainer;
     private JLabel pageTitleLabel;
     private AdminHomePanel homePanel;
+    private ProductManagementPanel productManagementPanel;
 
     private String currentPage;
 
@@ -381,6 +382,7 @@ public class AdminDashboardView extends JPanel {
         return header;
     }
 
+
     private void initializePages() {
 
         homePanel = new AdminHomePanel(
@@ -390,13 +392,15 @@ public class AdminDashboardView extends JPanel {
 
         pageContainer.add(homePanel, "DASHBOARD");
 
-        // Temporary pages until each management module is implemented.
+        productManagementPanel =
+                new ProductManagementPanel(
+                        mainFrame.getProductController());
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "Manage Products",
-                        "Add, update and remove grocery products."),
+                productManagementPanel,
                 "PRODUCTS");
 
+        // Temporary pages for the remaining management modules.
         pageContainer.add(
                 createPlaceholderPage(
                         "Inventory Management",
@@ -415,6 +419,7 @@ public class AdminDashboardView extends JPanel {
                         "View customer invoices and billing details."),
                 "INVOICES");
     }
+
 
     private JPanel createPlaceholderPage(
             String title,
@@ -471,6 +476,7 @@ public class AdminDashboardView extends JPanel {
         return panel;
     }
 
+
     public void showPage(String pageName) {
 
         if (!mainFrame.getAuthenticationController().isAdmin()) {
@@ -480,7 +486,11 @@ public class AdminDashboardView extends JPanel {
             return;
         }
 
-        if ("ADD_PRODUCT".equals(pageName)) {
+        boolean openAddProduct =
+                "ADD_PRODUCT".equals(pageName);
+
+        if (openAddProduct) {
+
             pageName = "PRODUCTS";
         }
 
@@ -513,7 +523,19 @@ public class AdminDashboardView extends JPanel {
 
         pageContainer.revalidate();
         pageContainer.repaint();
+
+        // Open the product form directly from the dashboard.
+        if ("PRODUCTS".equals(pageName)) {
+
+            if (openAddProduct) {
+
+                productManagementPanel.openAddProductDialog();
+            }
+
+            productManagementPanel.loadProducts();
+        }
     }
+
 
     private String getPageTitle(String pageName) {
 
