@@ -25,6 +25,7 @@ public class AdminDashboardView extends JPanel {
     private AdminHomePanel homePanel;
     private ProductManagementPanel productManagementPanel;
     private InventoryManagementPanel inventoryManagementPanel;
+    private OrderManagementPanel orderManagementPanel;
 
     private String currentPage;
 
@@ -410,10 +411,12 @@ public class AdminDashboardView extends JPanel {
                 inventoryManagementPanel,
                 "INVENTORY");
 
+        orderManagementPanel =
+                new OrderManagementPanel(
+                        mainFrame.getOrderController());
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "Manage Orders",
-                        "View orders and update delivery status."),
+                orderManagementPanel,
                 "ORDERS");
 
         pageContainer.add(
@@ -540,6 +543,10 @@ public class AdminDashboardView extends JPanel {
         if ("INVENTORY".equals(pageName)) {
 
             inventoryManagementPanel.loadInventory();
+        }
+        if ("ORDERS".equals(pageName)) {
+
+            orderManagementPanel.loadOrders();
         }
     }
 
