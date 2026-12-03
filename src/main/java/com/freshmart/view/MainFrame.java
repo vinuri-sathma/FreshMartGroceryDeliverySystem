@@ -5,7 +5,6 @@ import com.freshmart.controller.InvoiceController;
 import com.freshmart.controller.OrderController;
 import com.freshmart.controller.ProductController;
 import com.freshmart.controller.ShoppingCartController;
-import com.freshmart.model.User;
 
 import javax.swing.*;
 import java.awt.*;
@@ -107,7 +106,6 @@ public class MainFrame extends JFrame {
                 new RegistrationPanel(this));
     }
 
-    // Open the dashboard according to the authenticated role.
     public void showDashboard() {
 
         if (authenticationController.isAdmin()) {
@@ -160,75 +158,25 @@ public class MainFrame extends JFrame {
             return;
         }
 
+        setMinimumSize(DASHBOARD_MINIMUM_SIZE);
+
+        if (getWidth() < DASHBOARD_MINIMUM_SIZE.width
+                || getHeight() < DASHBOARD_MINIMUM_SIZE.height) {
+
+            setSize(
+                    Math.max(
+                            getWidth(),
+                            DASHBOARD_MINIMUM_SIZE.width),
+                    Math.max(
+                            getHeight(),
+                            DASHBOARD_MINIMUM_SIZE.height));
+
+            setLocationRelativeTo(null);
+        }
+
         showScreen(
                 "CUSTOMER_DASHBOARD",
-                createDashboardPanel(
-                        "Customer Dashboard"));
-    }
-
-    // Temporary dashboard until the full screens are implemented.
-    private JPanel createDashboardPanel(String dashboardTitle) {
-
-        User currentUser =
-                authenticationController.getCurrentUser();
-
-        JPanel panel = new JPanel(new GridBagLayout());
-
-        panel.setBackground(GUITheme.BACKGROUND);
-
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(
-                new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        JLabel title = UIComponents.createTitle(
-                dashboardTitle);
-
-        title.setForeground(GUITheme.PRIMARY);
-
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel welcome = UIComponents.createHeading(
-                "Welcome, " + currentUser.getFullName());
-
-        welcome.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel role = UIComponents.createLabel(
-                "Role: " + currentUser.getRole());
-
-        role.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel message = UIComponents.createMutedLabel(
-                "You have logged in successfully.");
-
-        message.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JButton logoutButton =
-                UIComponents.createDangerButton("Logout");
-
-        logoutButton.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
-
-        logoutButton.addActionListener(
-                e -> logout());
-
-        card.add(title);
-        card.add(Box.createVerticalStrut(25));
-
-        card.add(welcome);
-        card.add(Box.createVerticalStrut(12));
-
-        card.add(role);
-        card.add(Box.createVerticalStrut(15));
-
-        card.add(message);
-        card.add(Box.createVerticalStrut(25));
-
-        card.add(logoutButton);
-
-        panel.add(card);
-
-        return panel;
+                new CustomerDashboardView(this));
     }
 
     public void logout() {
