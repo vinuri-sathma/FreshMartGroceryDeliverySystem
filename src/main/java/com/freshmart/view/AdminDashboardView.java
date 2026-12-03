@@ -24,6 +24,7 @@ public class AdminDashboardView extends JPanel {
     private JLabel pageTitleLabel;
     private AdminHomePanel homePanel;
     private ProductManagementPanel productManagementPanel;
+    private InventoryManagementPanel inventoryManagementPanel;
 
     private String currentPage;
 
@@ -401,10 +402,12 @@ public class AdminDashboardView extends JPanel {
                 "PRODUCTS");
 
         // Temporary pages for the remaining management modules.
+        inventoryManagementPanel =
+                new InventoryManagementPanel(
+                        mainFrame.getProductController());
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "Inventory Management",
-                        "Monitor stock quantities and product availability."),
+                inventoryManagementPanel,
                 "INVENTORY");
 
         pageContainer.add(
@@ -533,6 +536,10 @@ public class AdminDashboardView extends JPanel {
             }
 
             productManagementPanel.loadProducts();
+        }
+        if ("INVENTORY".equals(pageName)) {
+
+            inventoryManagementPanel.loadInventory();
         }
     }
 
