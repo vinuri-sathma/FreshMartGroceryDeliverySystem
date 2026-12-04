@@ -29,6 +29,7 @@ public class CustomerDashboardView extends JPanel {
     private ShoppingCartPanel shoppingCartPanel;
     private CustomerOrderHistoryPanel orderHistoryPanel;
     private CustomerInvoicePanel customerInvoicePanel;
+    private CustomerProfilePanel customerProfilePanel;
 
     private String currentPage;
 
@@ -226,63 +227,29 @@ public class CustomerDashboardView extends JPanel {
                 customerInvoicePanel,
                 "INVOICES");
 
+        customerProfilePanel =
+                new CustomerProfilePanel(
+                        mainFrame.getAuthenticationController(),
+                        this::refreshCustomerDashboard,
+                        mainFrame::showLogin);
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "My Profile",
-                        "Manage your personal account information."),
+                customerProfilePanel,
                 "PROFILE");
     }
 
-    private JPanel createPlaceholderPage(
-            String title,
-            String description) {
+    // Rebuild the dashboard using the updated customer information.
+    private void refreshCustomerDashboard() {
 
-        JPanel panel = new JPanel(new GridBagLayout());
+        if (!mainFrame.getAuthenticationController()
+                .isCustomer()) {
 
-        panel.setBackground(GUITheme.BACKGROUND);
+            mainFrame.showLogin();
 
-        JPanel card = UIComponents.createCardPanel();
+            return;
+        }
 
-        card.setLayout(
-                new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        JLabel titleLabel = UIComponents.createTitle(title);
-
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel descriptionLabel =
-                UIComponents.createMutedLabel(description);
-
-        descriptionLabel.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
-
-        JLabel noticeLabel =
-                UIComponents.createMutedLabel(
-                        "This section will be available "
-                                + "in the next development steps.");
-
-        noticeLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JButton backButton =
-                UIComponents.createPrimaryButton(
-                        "Continue Shopping");
-
-        backButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        backButton.addActionListener(
-                event -> showPage("SHOP"));
-
-        card.add(titleLabel);
-        card.add(Box.createVerticalStrut(12));
-        card.add(descriptionLabel);
-        card.add(Box.createVerticalStrut(8));
-        card.add(noticeLabel);
-        card.add(Box.createVerticalStrut(20));
-        card.add(backButton);
-
-        panel.add(card);
-
-        return panel;
+        mainFrame.showCustomerDashboard();
     }
 
     public void showPage(String pageName) {
@@ -326,6 +293,10 @@ public class CustomerDashboardView extends JPanel {
         } else if ("INVOICES".equals(pageName)) {
 
             customerInvoicePanel.loadInvoices();
+
+        } else if ("PROFILE".equals(pageName)) {
+
+            customerProfilePanel.loadProfile();
         }
 
         pageContainer.revalidate();
