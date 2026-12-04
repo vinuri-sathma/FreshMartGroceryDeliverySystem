@@ -1,3 +1,4 @@
+
 package com.freshmart.controller;
 
 import com.freshmart.model.BillSummary;
@@ -46,16 +47,48 @@ public class OrderController {
         billingCalculator = new BillingCalculator();
     }
 
-    // Calculate the bill before confirming the order.
-    public BillSummary previewBill()
+    // Store the order information reviewed by the customer.
+    public record CheckoutPreview(
+            String customerId,
+            List<OrderItem> items,
+            BillSummary billSummary) {
+
+        public CheckoutPreview {
+
+            if (customerId == null || customerId.isBlank()
+                    || items == null || items.isEmpty()
+                    || billSummary == null) {
+
+                throw new IllegalArgumentException(
+                        "Invalid checkout information.");
+            }
+
+            items = List.copyOf(items);
+        }
+    }
+
+    public CheckoutPreview prepareCheckout()
             throws SQLException {
 
-        requireCustomer();
+        Customer customer = requireCustomer();
 
         List<OrderItem> items =
                 shoppingCartController.prepareOrderItems();
 
-        return billingCalculator.calculate(items);
+        BillSummary billSummary =
+                billingCalculator.calculate(items);
+
+        return new CheckoutPreview(
+                customer.getUserId(),
+                items,
+                billSummary);
+    }
+
+    // Calculate the bill before confirming the order.
+    public BillSummary previewBill()
+            throws SQLException {
+
+        return prepareCheckout().billSummary();
     }
 
     // Place an order using the logged-in customer's cart.
@@ -65,6 +98,91 @@ public class OrderController {
             throws SQLException {
 
         Customer customer = requireCustomer();
+
+        validateDeliveryDetails(
+                deliveryDate, deliveryTimeSlot);
+
+        List<OrderItem> items =
+                shoppingCartController.prepareOrderItems();
+
+        return completeOrder(
+                customer,
+                items,
+                deliveryDate,
+                deliveryTimeSlot);
+    }
+
+    // Verify the reviewed checkout information before placing an order.
+    public Order placeOrder(
+            CheckoutPreview preview,
+            LocalDate deliveryDate,
+            DeliveryTimeSlot deliveryTimeSlot)
+            throws SQLException {
+
+        Customer customer = requireCustomer();
+
+        if (preview == null) {
+
+            throw new IllegalArgumentException(
+                    "Checkout information is required.");
+        }
+
+        if (!customer.getUserId().equals(
+                preview.customerId())) {
+
+            throw new IllegalStateException(
+                    "Checkout information is no longer valid.");
+        }
+
+        validateDeliveryDetails(
+                deliveryDate, deliveryTimeSlot);
+
+        List<OrderItem> currentItems =
+                shoppingCartController.prepareOrderItems();
+
+        BillSummary currentBill =
+                billingCalculator.calculate(currentItems);
+
+        if (!sameOrderItems(
+                preview.items(), currentItems)
+
+                || !sameBill(
+                preview.billSummary(), currentBill)) {
+
+            throw new IllegalStateException(
+                    "Order information has changed. "
+                            + "Please review your cart again.");
+        }
+
+        return completeOrder(
+                customer,
+                currentItems,
+                deliveryDate,
+                deliveryTimeSlot);
+    }
+
+    private Order completeOrder(
+            Customer customer,
+            List<OrderItem> items,
+            LocalDate deliveryDate,
+            DeliveryTimeSlot deliveryTimeSlot)
+            throws SQLException {
+
+        Order order = orderModel.placeOrder(
+                customer.getUserId(),
+                items,
+                deliveryDate,
+                deliveryTimeSlot);
+
+        // Clear the cart only after successful order placement.
+        shoppingCartController.clearCart();
+
+        return order;
+    }
+
+    private void validateDeliveryDetails(
+            LocalDate deliveryDate,
+            DeliveryTimeSlot deliveryTimeSlot) {
 
         if (deliveryDate == null ||
                 !deliveryDate.isAfter(LocalDate.now())) {
@@ -78,21 +196,64 @@ public class OrderController {
             throw new IllegalArgumentException(
                     "Delivery time slot is required.");
         }
+    }
 
-        List<OrderItem> items =
-                shoppingCartController.prepareOrderItems();
+    private boolean sameOrderItems(
+            List<OrderItem> reviewedItems,
+            List<OrderItem> currentItems) {
 
-        Order order = orderModel.placeOrder(
-                customer.getUserId(),
-                items,
-                deliveryDate,
-                deliveryTimeSlot
-        );
+        if (reviewedItems.size() != currentItems.size()) {
+            return false;
+        }
 
-        // Clear the cart only after successful order placement.
-        shoppingCartController.clearCart();
+        for (int index = 0;
+             index < reviewedItems.size();
+             index++) {
 
-        return order;
+            OrderItem reviewed = reviewedItems.get(index);
+
+            OrderItem current = currentItems.get(index);
+
+            if (!reviewed.getProductId().equals(
+                    current.getProductId())
+
+                    || !reviewed.getProductName().equals(
+                    current.getProductName())
+
+                    || reviewed.getCategory()
+                    != current.getCategory()
+
+                    || reviewed.getUnitPrice().compareTo(
+                    current.getUnitPrice()) != 0
+
+                    || reviewed.getQuantity()
+                    != current.getQuantity()) {
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean sameBill(
+            BillSummary reviewed,
+            BillSummary current) {
+
+        return reviewed.getProductTotal().compareTo(
+                current.getProductTotal()) == 0
+
+                && reviewed.getDiscount().compareTo(
+                current.getDiscount()) == 0
+
+                && reviewed.getDeliveryFee().compareTo(
+                current.getDeliveryFee()) == 0
+
+                && reviewed.getTax().compareTo(
+                current.getTax()) == 0
+
+                && reviewed.getFinalAmount().compareTo(
+                current.getFinalAmount()) == 0;
     }
 
     public List<Order> getCustomerOrders()

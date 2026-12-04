@@ -778,4 +778,406 @@ class OrderControllerTest {
                         order.getOrderId())
         );
     }
+
+    @Test
+    void shouldGenerateCheckoutPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        assertNotNull(preview);
+        assertNotNull(preview.billSummary());
+        assertFalse(preview.items().isEmpty());
+
+        assertEquals(20, getStock());
+        assertFalse(cartController.isEmpty());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+    @Test
+    void shouldRejectEmptyCartPreview() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                orderController::prepareCheckout
+        );
+    }
+
+    @Test
+    void shouldIncludeCorrectCustomerInPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        assertEquals(
+                customer.getUserId(),
+                preview.customerId()
+        );
+    }
+
+    @Test
+    void shouldIncludeCorrectOrderItemsInPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        assertEquals(1, preview.items().size());
+
+        OrderItem item = preview.items().getFirst();
+
+        assertEquals(
+                product.getProductId(),
+                item.getProductId()
+        );
+
+        assertEquals(
+                product.getProductName(),
+                item.getProductName()
+        );
+
+        assertEquals(
+                ProductCategory.VEGETABLES,
+                item.getCategory()
+        );
+
+        assertEquals(
+                new BigDecimal("500.00"),
+                item.getUnitPrice()
+        );
+
+        assertEquals(4, item.getQuantity());
+
+        assertEquals(
+                new BigDecimal("2000.00"),
+                item.getSubtotal()
+        );
+    }
+
+    @Test
+    void shouldIncludeCorrectBillInPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        BillSummary bill = preview.billSummary();
+
+        assertEquals(
+                new BigDecimal("2000.00"),
+                bill.getProductTotal()
+        );
+
+        assertEquals(
+                0,
+                BigDecimal.ZERO.compareTo(
+                        bill.getDiscount())
+        );
+
+        assertEquals(
+                new BigDecimal("300.00"),
+                bill.getDeliveryFee()
+        );
+
+        assertEquals(
+                new BigDecimal("100.00"),
+                bill.getTax()
+        );
+
+        assertEquals(
+                new BigDecimal("2400.00"),
+                bill.getFinalAmount()
+        );
+    }
+
+    @Test
+    void shouldRejectPreviewAfterQuantityChange()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        cartController.updateQuantity(
+                product.getProductId(), 6);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderController.placeOrder(
+                        preview,
+                        LocalDate.now().plusDays(1),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertEquals(6, cartController.getTotalQuantity());
+
+        assertEquals(20, getStock());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+    @Test
+    void shouldRejectPreviewAfterPriceChange()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        productModel.updateProduct(
+                product.getProductId(),
+                product.getProductName(),
+                product.getCategory(),
+                new BigDecimal("600.00"),
+                20
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderController.placeOrder(
+                        preview,
+                        LocalDate.now().plusDays(1),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertFalse(cartController.isEmpty());
+
+        assertEquals(20, getStock());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+    @Test
+    void shouldRejectPreviewAfterAvailabilityChange()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        productModel.updateStock(
+                product.getProductId(), 0);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> orderController.placeOrder(
+                        preview,
+                        LocalDate.now().plusDays(1),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertFalse(cartController.isEmpty());
+
+        assertEquals(0, getStock());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+
+    @Test
+    void shouldRejectAnotherCustomersPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        Customer anotherCustomer = createCustomer();
+
+        loginCustomer(anotherCustomer);
+
+        addToCart(4);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> orderController.placeOrder(
+                        preview,
+                        LocalDate.now().plusDays(1),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertEquals(
+                "Checkout information is no longer valid.",
+                exception.getMessage()
+        );
+
+        assertEquals(20, getStock());
+
+        assertFalse(cartController.isEmpty());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+
+    @Test
+    void shouldRejectNullCheckoutPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> orderController.placeOrder(
+                        null,
+                        LocalDate.now().plusDays(1),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertEquals(20, getStock());
+
+        assertFalse(cartController.isEmpty());
+    }
+
+    @Test
+    void shouldPlaceOrderUsingValidPreview()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        LocalDate deliveryDate =
+                LocalDate.now().plusDays(1);
+
+        Order order = orderController.placeOrder(
+                preview,
+                deliveryDate,
+                DeliveryTimeSlot.MORNING
+        );
+
+        assertNotNull(order);
+
+        assertEquals(
+                customer.getUserId(),
+                order.getCustomerDetails().getCustomerId()
+        );
+
+        assertEquals(
+                OrderStatus.PENDING,
+                order.getStatus()
+        );
+
+        assertEquals(
+                deliveryDate,
+                order.getDeliveryDate()
+        );
+
+        assertEquals(
+                DeliveryTimeSlot.MORNING,
+                order.getDeliveryTimeSlot()
+        );
+
+        assertEquals(
+                preview.billSummary().getFinalAmount(),
+                order.getBillSummary().getFinalAmount()
+        );
+
+        assertEquals(16, getStock());
+
+        Order savedOrder =
+                orderModel.findById(order.getOrderId());
+
+        assertNotNull(savedOrder);
+
+        Invoice invoice = new InvoiceModel()
+                .findByOrderId(order.getOrderId());
+
+        assertNotNull(invoice);
+
+        assertEquals(
+                order.getOrderId(),
+                invoice.getOrder().getOrderId()
+        );
+    }
+
+    @Test
+    void shouldPreserveCartAfterFailedPreviewCheckout()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> orderController.placeOrder(
+                        preview,
+                        LocalDate.now(),
+                        DeliveryTimeSlot.MORNING
+                )
+        );
+
+        assertFalse(cartController.isEmpty());
+
+        assertEquals(1, cartController.getItemCount());
+
+        assertEquals(4, cartController.getTotalQuantity());
+
+        assertEquals(20, getStock());
+
+        assertTrue(
+                orderController.getCustomerOrders().isEmpty()
+        );
+    }
+
+    @Test
+    void shouldClearCartAfterSuccessfulPreviewCheckout()
+            throws SQLException {
+
+        addToCart(4);
+
+        OrderController.CheckoutPreview preview =
+                orderController.prepareCheckout();
+
+        orderController.placeOrder(
+                preview,
+                LocalDate.now().plusDays(1),
+                DeliveryTimeSlot.MORNING
+        );
+
+        assertTrue(cartController.isEmpty());
+
+        assertEquals(0, cartController.getItemCount());
+
+        assertEquals(0, cartController.getTotalQuantity());
+
+        assertEquals(16, getStock());
+
+        assertEquals(
+                1,
+                orderController.getCustomerOrders().size()
+        );
+    }
 }

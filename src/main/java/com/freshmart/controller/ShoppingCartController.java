@@ -132,7 +132,13 @@ public class ShoppingCartController {
             );
 
             if (latestProduct.getUnitPrice().compareTo(
-                    item.getProduct().getUnitPrice()) != 0) {
+                    item.getProduct().getUnitPrice()) != 0
+
+                    || latestProduct.getCategory()
+                    != item.getProduct().getCategory()
+
+                    || !latestProduct.getProductName().equals(
+                    item.getProduct().getProductName())) {
 
                 priceChanged = true;
             }
@@ -169,7 +175,7 @@ public class ShoppingCartController {
         if (priceChanged) {
 
             throw new IllegalStateException(
-                    "Product prices have changed. " +
+                    "Product information has changed. " +
                             "Please review your cart before continuing.");
         }
 

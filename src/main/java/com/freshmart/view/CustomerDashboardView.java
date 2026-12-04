@@ -1,4 +1,5 @@
 package com.freshmart.view;
+import com.freshmart.model.Order;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,6 +24,7 @@ public class CustomerDashboardView extends JPanel {
     private JButton cartButton;
 
     private CustomerProductCatalogPanel catalogPanel;
+    private ShoppingCartPanel shoppingCartPanel;
 
     private String currentPage;
 
@@ -197,11 +199,14 @@ public class CustomerDashboardView extends JPanel {
 
         pageContainer.add(catalogPanel, "SHOP");
 
-        pageContainer.add(
-                createPlaceholderPage(
-                        "My Shopping Cart",
-                        "View and manage your selected products."),
-                "CART");
+        shoppingCartPanel =
+                new ShoppingCartPanel(
+                        mainFrame.getCartController(),
+                        this::refreshCartCount,
+                        () -> showPage("SHOP"),
+                        this::openCheckout);
+
+        pageContainer.add(shoppingCartPanel, "CART");
 
         pageContainer.add(
                 createPlaceholderPage(
@@ -303,6 +308,10 @@ public class CustomerDashboardView extends JPanel {
         if ("SHOP".equals(pageName)) {
 
             catalogPanel.loadProducts();
+
+        } else if ("CART".equals(pageName)) {
+
+            shoppingCartPanel.loadCart();
         }
 
         pageContainer.revalidate();
@@ -344,4 +353,61 @@ public class CustomerDashboardView extends JPanel {
 
         cartButton.setText("Cart (" + quantity + ")");
     }
+
+    private void openCheckout() {
+
+        if (!mainFrame.getAuthenticationController()
+                .isCustomer()) {
+
+            mainFrame.showWelcome();
+
+            return;
+        }
+
+        if (mainFrame.getCartController().isEmpty()) {
+
+            UIComponents.showWarning(
+                    this, "Your shopping cart is empty.");
+
+            return;
+        }
+
+        Window owner =
+                SwingUtilities.getWindowAncestor(this);
+
+        CheckoutDialog checkoutDialog =
+                new CheckoutDialog(
+                        owner,
+                        mainFrame.getAuthenticationController(),
+                        mainFrame.getOrderController());
+
+        checkoutDialog.setVisible(true);
+
+        Order placedOrder =
+                checkoutDialog.getPlacedOrder();
+
+        if (!mainFrame.getAuthenticationController()
+                .isCustomer()) {
+
+            mainFrame.showWelcome();
+
+            return;
+        }
+
+        shoppingCartPanel.loadCart();
+
+        refreshCartCount();
+
+        if (placedOrder != null) {
+
+            OrderSuccessDialog successDialog =
+                    new OrderSuccessDialog(
+                            owner, placedOrder);
+
+            successDialog.setVisible(true);
+
+            showPage("SHOP");
+        }
+    }
+
 }
