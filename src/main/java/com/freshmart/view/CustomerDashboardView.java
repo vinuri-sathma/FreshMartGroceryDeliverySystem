@@ -1,4 +1,5 @@
 package com.freshmart.view;
+
 import com.freshmart.model.Order;
 
 import javax.swing.*;
@@ -25,6 +26,7 @@ public class CustomerDashboardView extends JPanel {
 
     private CustomerProductCatalogPanel catalogPanel;
     private ShoppingCartPanel shoppingCartPanel;
+    private CustomerOrderHistoryPanel orderHistoryPanel;
 
     private String currentPage;
 
@@ -208,11 +210,11 @@ public class CustomerDashboardView extends JPanel {
 
         pageContainer.add(shoppingCartPanel, "CART");
 
-        pageContainer.add(
-                createPlaceholderPage(
-                        "My Orders",
-                        "View your order history and delivery progress."),
-                "ORDERS");
+        orderHistoryPanel =
+                new CustomerOrderHistoryPanel(
+                        mainFrame.getOrderController());
+
+        pageContainer.add(orderHistoryPanel, "ORDERS");
 
         pageContainer.add(
                 createPlaceholderPage(
@@ -312,6 +314,10 @@ public class CustomerDashboardView extends JPanel {
         } else if ("CART".equals(pageName)) {
 
             shoppingCartPanel.loadCart();
+
+        } else if ("ORDERS".equals(pageName)) {
+
+            orderHistoryPanel.loadOrders();
         }
 
         pageContainer.revalidate();

@@ -1,3 +1,4 @@
+
 package com.freshmart.view;
 
 import com.freshmart.model.BillSummary;
@@ -7,6 +8,7 @@ import com.freshmart.model.OrderItem;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.math.BigDecimal;
@@ -22,7 +24,10 @@ public class OrderDetailsDialog extends JDialog {
             new DecimalFormat("#,##0.00");
 
     private final DateTimeFormatter dateTimeFormat =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a");
+            DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+
+    private final DateTimeFormatter dateFormat =
+            DateTimeFormatter.ofPattern("dd MMM yyyy");
 
     public OrderDetailsDialog(Window owner, Order order) {
 
@@ -38,8 +43,45 @@ public class OrderDetailsDialog extends JDialog {
 
         initializeComponents();
 
-        setSize(850, 690);
-        setMinimumSize(new Dimension(720, 550));
+        configureWindow(owner);
+    }
+
+    private void configureWindow(Window owner) {
+
+        pack();
+
+        GraphicsConfiguration configuration =
+                owner != null
+                        ? owner.getGraphicsConfiguration()
+                        : getGraphicsConfiguration();
+
+        Rectangle bounds = configuration.getBounds();
+
+        Insets screenInsets = Toolkit.getDefaultToolkit()
+                .getScreenInsets(configuration);
+
+        int availableWidth = bounds.width
+                - screenInsets.left
+                - screenInsets.right - 20;
+
+        int availableHeight = bounds.height
+                - screenInsets.top
+                - screenInsets.bottom - 20;
+
+        int width = Math.min(
+                Math.max(getWidth(), 1060),
+                availableWidth);
+
+        int height = Math.min(
+                Math.max(getHeight(), 580),
+                availableHeight);
+
+        setMinimumSize(new Dimension(
+                Math.min(900, availableWidth),
+                Math.min(520, availableHeight)));
+
+        setSize(width, height);
+
         setLocationRelativeTo(owner);
     }
 
@@ -48,51 +90,81 @@ public class OrderDetailsDialog extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JPanel mainPanel = new JPanel(
-                new BorderLayout(0, 16));
+                new BorderLayout(0, 10));
 
         mainPanel.setBackground(GUITheme.BACKGROUND);
 
         mainPanel.setBorder(
-                new EmptyBorder(20, 24, 20, 24));
+                new EmptyBorder(12, 16, 12, 16));
 
-        JPanel headerPanel = new JPanel();
+        mainPanel.add(
+                createHeaderPanel(),
+                BorderLayout.NORTH);
 
-        headerPanel.setLayout(
-                new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
-
-        headerPanel.setOpaque(false);
-
-        headerPanel.add(
-                UIComponents.createTitle(
-                        "Order " + order.getOrderId()));
-
-        headerPanel.add(Box.createVerticalStrut(5));
-
-        headerPanel.add(
-                UIComponents.createMutedLabel(
-                        "Complete order and billing information"));
-
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-
-        JPanel contentPanel = new JPanel();
-
-        contentPanel.setLayout(
-                new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
+        JPanel contentPanel = new JPanel(
+                new GridBagLayout());
 
         contentPanel.setOpaque(false);
 
-        addSection(contentPanel, createOrderInformation());
-        addSection(contentPanel, createCustomerInformation());
-        addSection(contentPanel, createProductInformation());
-        addSection(contentPanel, createBillingInformation());
+        GridBagConstraints constraints =
+                new GridBagConstraints();
 
+        constraints.gridx = 0;
+        constraints.weightx = 1;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.anchor = GridBagConstraints.NORTHWEST;
+
+        JPanel informationPanel = new JPanel(
+                new GridLayout(1, 2, 10, 0));
+
+        informationPanel.setOpaque(false);
+
+        informationPanel.add(createOrderInformation());
+
+        informationPanel.add(createCustomerInformation());
+
+        constraints.gridy = 0;
+
+        constraints.insets =
+                new Insets(0, 0, 8, 0);
+
+        contentPanel.add(
+                informationPanel, constraints);
+
+        constraints.gridy = 1;
+
+        contentPanel.add(
+                createProductInformation(), constraints);
+
+        constraints.gridy = 2;
+
+        constraints.insets =
+                new Insets(0, 0, 0, 0);
+
+        contentPanel.add(
+                createBillingInformation(), constraints);
+
+        constraints.gridy = 3;
+        constraints.weighty = 1;
+
+        contentPanel.add(
+                Box.createVerticalGlue(), constraints);
+
+        // Scrolling is only needed when content exceeds the screen size.
         JScrollPane scrollPane =
                 new JScrollPane(contentPanel);
 
         scrollPane.setBorder(null);
 
+        scrollPane.setOpaque(false);
+
+        scrollPane.getViewport().setOpaque(false);
+
+        scrollPane.setVerticalScrollBarPolicy(
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+
         scrollPane.setHorizontalScrollBarPolicy(
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
         scrollPane.getVerticalScrollBar()
                 .setUnitIncrement(16);
@@ -124,26 +196,49 @@ public class OrderDetailsDialog extends JDialog {
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
-    private void addSection(
-            JPanel contentPanel,
-            JPanel section) {
+    private JPanel createHeaderPanel() {
 
-        section.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel panel = new JPanel();
 
-        section.setMaximumSize(
-                new Dimension(
-                        Integer.MAX_VALUE,
-                        section.getPreferredSize().height));
+        panel.setOpaque(false);
 
-        contentPanel.add(section);
-        contentPanel.add(Box.createVerticalStrut(12));
+        panel.setLayout(
+                new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JLabel title = UIComponents.createTitle(
+                "Order " + order.getOrderId());
+
+        title.setFont(
+                new Font("SansSerif", Font.BOLD, 24));
+
+        panel.add(title);
+
+        panel.add(Box.createVerticalStrut(3));
+
+        panel.add(UIComponents.createMutedLabel(
+                "Complete order and billing information"));
+
+        return panel;
+    }
+
+    private JPanel createCompactCard() {
+
+        JPanel card = UIComponents.createCardPanel();
+
+        card.setLayout(new BorderLayout(0, 6));
+
+        card.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                GUITheme.BORDER),
+                        new EmptyBorder(10, 14, 10, 14)));
+
+        return card;
     }
 
     private JPanel createOrderInformation() {
 
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(new BorderLayout(0, 12));
+        JPanel card = createCompactCard();
 
         card.add(
                 UIComponents.createHeading("Order Information"),
@@ -158,7 +253,7 @@ public class OrderDetailsDialog extends JDialog {
                 order.getOrderDate().format(dateTimeFormat));
 
         addField(fields, "Delivery Date",
-                order.getDeliveryDate().toString());
+                order.getDeliveryDate().format(dateFormat));
 
         addField(fields, "Delivery Time Slot",
                 order.getDeliveryTimeSlot().getDisplayName());
@@ -166,7 +261,13 @@ public class OrderDetailsDialog extends JDialog {
         addField(fields, "Order Status",
                 formatText(order.getStatus().name()));
 
-        card.add(fields, BorderLayout.CENTER);
+        JPanel wrapper = new JPanel(new BorderLayout());
+
+        wrapper.setOpaque(false);
+
+        wrapper.add(fields, BorderLayout.NORTH);
+
+        card.add(wrapper, BorderLayout.CENTER);
 
         return card;
     }
@@ -176,9 +277,7 @@ public class OrderDetailsDialog extends JDialog {
         CustomerDetails customer =
                 order.getCustomerDetails();
 
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(new BorderLayout(0, 12));
+        JPanel card = createCompactCard();
 
         card.add(
                 UIComponents.createHeading(
@@ -237,7 +336,7 @@ public class OrderDetailsDialog extends JDialog {
                 GridBagConstraints.NORTHWEST;
 
         constraints.insets =
-                new Insets(5, 0, 5, 20);
+                new Insets(2, 0, 2, 12);
 
         panel.add(
                 UIComponents.createMutedLabel(label),
@@ -250,7 +349,7 @@ public class OrderDetailsDialog extends JDialog {
                 GridBagConstraints.HORIZONTAL;
 
         constraints.insets =
-                new Insets(5, 0, 5, 0);
+                new Insets(2, 0, 2, 0);
 
         JTextArea valueArea = new JTextArea(value);
 
@@ -261,22 +360,25 @@ public class OrderDetailsDialog extends JDialog {
         valueArea.setFont(GUITheme.BODY_FONT);
         valueArea.setForeground(GUITheme.TEXT);
         valueArea.setBorder(null);
-        valueArea.setColumns(32);
-        valueArea.setRows(1);
+        valueArea.setColumns(26);
 
-        if (value.length() > 45) {
-            valueArea.setRows(
-                    Math.min(6, (value.length() / 45) + 1));
-        }
+        valueArea.setSize(
+                new Dimension(240, Short.MAX_VALUE));
+
+        Dimension preferredSize =
+                valueArea.getPreferredSize();
+
+        valueArea.setPreferredSize(
+                new Dimension(
+                        240,
+                        preferredSize.height));
 
         panel.add(valueArea, constraints);
     }
 
     private JPanel createProductInformation() {
 
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(new BorderLayout(0, 12));
+        JPanel card = createCompactCard();
 
         card.add(
                 UIComponents.createHeading("Ordered Products"),
@@ -293,7 +395,7 @@ public class OrderDetailsDialog extends JDialog {
                                 "Subtotal"
                         });
 
-        // Display the original product details saved with the order.
+        // Use the original product details saved with the order.
         for (OrderItem item : order.getItems()) {
 
             model.addRow(new Object[]{
@@ -308,7 +410,14 @@ public class OrderDetailsDialog extends JDialog {
 
         JTable table = UIComponents.createTable(model);
 
-        int[] widths = {90, 150, 150, 100, 70, 110};
+        table.setRowHeight(26);
+
+        table.setFillsViewportHeight(false);
+
+        table.getTableHeader().setPreferredSize(
+                new Dimension(0, 30));
+
+        int[] widths = {100, 220, 180, 110, 80, 120};
 
         for (int i = 0; i < widths.length; i++) {
 
@@ -317,20 +426,56 @@ public class OrderDetailsDialog extends JDialog {
                     .setPreferredWidth(widths[i]);
         }
 
-        JScrollPane scrollPane = new JScrollPane(table);
+        DefaultTableCellRenderer rightRenderer =
+                new DefaultTableCellRenderer();
 
-        scrollPane.setBorder(
+        rightRenderer.setHorizontalAlignment(
+                SwingConstants.RIGHT);
+
+        table.getColumnModel()
+                .getColumn(3)
+                .setCellRenderer(rightRenderer);
+
+        table.getColumnModel()
+                .getColumn(5)
+                .setCellRenderer(rightRenderer);
+
+        DefaultTableCellRenderer centerRenderer =
+                new DefaultTableCellRenderer();
+
+        centerRenderer.setHorizontalAlignment(
+                SwingConstants.CENTER);
+
+        table.getColumnModel()
+                .getColumn(4)
+                .setCellRenderer(centerRenderer);
+
+        int tableHeight =
+                table.getRowCount() * table.getRowHeight();
+
+        table.setPreferredSize(
+                new Dimension(810, tableHeight));
+
+        table.setMinimumSize(
+                new Dimension(0, tableHeight));
+
+        // Keep the table header and every product row visible.
+        JPanel tablePanel = new JPanel(
+                new BorderLayout());
+
+        tablePanel.setBackground(GUITheme.WHITE);
+
+        tablePanel.setBorder(
                 BorderFactory.createLineBorder(
                         GUITheme.BORDER));
 
-        scrollPane.setPreferredSize(
-                new Dimension(
-                        650,
-                        Math.min(
-                                240,
-                                45 + order.getItems().size() * 38)));
+        tablePanel.add(
+                table.getTableHeader(),
+                BorderLayout.NORTH);
 
-        card.add(scrollPane, BorderLayout.CENTER);
+        tablePanel.add(table, BorderLayout.CENTER);
+
+        card.add(tablePanel, BorderLayout.CENTER);
 
         return card;
     }
@@ -339,16 +484,14 @@ public class OrderDetailsDialog extends JDialog {
 
         BillSummary bill = order.getBillSummary();
 
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(new BorderLayout(0, 12));
+        JPanel card = createCompactCard();
 
         card.add(
                 UIComponents.createHeading("Billing Summary"),
                 BorderLayout.NORTH);
 
         JPanel rows = new JPanel(
-                new GridLayout(4, 1, 0, 10));
+                new GridLayout(2, 2, 30, 6));
 
         rows.setOpaque(false);
 
@@ -372,7 +515,7 @@ public class OrderDetailsDialog extends JDialog {
         totalPanel.setBackground(GUITheme.PRIMARY_LIGHT);
 
         totalPanel.setBorder(
-                new EmptyBorder(12, 14, 12, 14));
+                new EmptyBorder(8, 12, 8, 12));
 
         JLabel totalLabel =
                 UIComponents.createHeading("Final Payable");
@@ -384,6 +527,7 @@ public class OrderDetailsDialog extends JDialog {
         totalValue.setForeground(GUITheme.PRIMARY_DARK);
 
         totalPanel.add(totalLabel, BorderLayout.WEST);
+
         totalPanel.add(totalValue, BorderLayout.EAST);
 
         card.add(totalPanel, BorderLayout.SOUTH);
@@ -395,7 +539,8 @@ public class OrderDetailsDialog extends JDialog {
             String label,
             BigDecimal amount) {
 
-        JPanel row = new JPanel(new BorderLayout());
+        JPanel row = new JPanel(
+                new BorderLayout(10, 0));
 
         row.setOpaque(false);
 
