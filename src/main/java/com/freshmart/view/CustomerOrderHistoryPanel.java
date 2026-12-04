@@ -1,4 +1,3 @@
-
 package com.freshmart.view;
 
 import com.freshmart.controller.OrderController;
@@ -432,10 +431,10 @@ public class CustomerOrderHistoryPanel extends JPanel {
                                     setForeground(switch (status) {
 
                                         case "Pending",
-                                             "Confirmed",
                                              "Preparing" -> new Color(161, 98, 7);
 
-                                        case "Out for Delivery" -> new Color(37, 99, 235);
+                                        case "Confirmed",
+                                             "Out for Delivery" -> new Color(37, 99, 235);
 
                                         case "Delivered" -> GUITheme.SUCCESS;
 

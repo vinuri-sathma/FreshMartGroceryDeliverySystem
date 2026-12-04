@@ -1,3 +1,4 @@
+
 package com.freshmart.view;
 
 import com.freshmart.model.Order;
@@ -27,6 +28,7 @@ public class CustomerDashboardView extends JPanel {
     private CustomerProductCatalogPanel catalogPanel;
     private ShoppingCartPanel shoppingCartPanel;
     private CustomerOrderHistoryPanel orderHistoryPanel;
+    private CustomerInvoicePanel customerInvoicePanel;
 
     private String currentPage;
 
@@ -216,10 +218,12 @@ public class CustomerDashboardView extends JPanel {
 
         pageContainer.add(orderHistoryPanel, "ORDERS");
 
+        customerInvoicePanel =
+                new CustomerInvoicePanel(
+                        mainFrame.getInvoiceController());
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "My Invoices",
-                        "View your previous order invoices."),
+                customerInvoicePanel,
                 "INVOICES");
 
         pageContainer.add(
@@ -318,6 +322,10 @@ public class CustomerDashboardView extends JPanel {
         } else if ("ORDERS".equals(pageName)) {
 
             orderHistoryPanel.loadOrders();
+
+        } else if ("INVOICES".equals(pageName)) {
+
+            customerInvoicePanel.loadInvoices();
         }
 
         pageContainer.revalidate();
@@ -415,5 +423,4 @@ public class CustomerDashboardView extends JPanel {
             showPage("SHOP");
         }
     }
-
 }

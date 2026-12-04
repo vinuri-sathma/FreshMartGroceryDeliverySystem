@@ -1,3 +1,4 @@
+
 package com.freshmart.view;
 
 import com.freshmart.controller.AdminDashboardController;
@@ -26,6 +27,7 @@ public class AdminDashboardView extends JPanel {
     private ProductManagementPanel productManagementPanel;
     private InventoryManagementPanel inventoryManagementPanel;
     private OrderManagementPanel orderManagementPanel;
+    private AdminInvoicePanel adminInvoicePanel;
 
     private String currentPage;
 
@@ -384,7 +386,6 @@ public class AdminDashboardView extends JPanel {
         return header;
     }
 
-
     private void initializePages() {
 
         homePanel = new AdminHomePanel(
@@ -402,7 +403,6 @@ public class AdminDashboardView extends JPanel {
                 productManagementPanel,
                 "PRODUCTS");
 
-        // Temporary pages for the remaining management modules.
         inventoryManagementPanel =
                 new InventoryManagementPanel(
                         mainFrame.getProductController());
@@ -419,69 +419,14 @@ public class AdminDashboardView extends JPanel {
                 orderManagementPanel,
                 "ORDERS");
 
+        adminInvoicePanel =
+                new AdminInvoicePanel(
+                        mainFrame.getInvoiceController());
+
         pageContainer.add(
-                createPlaceholderPage(
-                        "Invoice Management",
-                        "View customer invoices and billing details."),
+                adminInvoicePanel,
                 "INVOICES");
     }
-
-
-    private JPanel createPlaceholderPage(
-            String title,
-            String description) {
-
-        JPanel panel = new JPanel(new GridBagLayout());
-
-        panel.setBackground(GUITheme.BACKGROUND);
-
-        JPanel card = UIComponents.createCardPanel();
-
-        card.setLayout(
-                new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        JLabel titleLabel =
-                UIComponents.createTitle(title);
-
-        titleLabel.setForeground(GUITheme.PRIMARY_DARK);
-
-        JLabel descriptionLabel =
-                UIComponents.createLabel(description);
-
-        JLabel messageLabel =
-                UIComponents.createMutedLabel(
-                        "This section will be available in the next development steps.");
-
-        JButton backButton =
-                UIComponents.createSecondaryButton(
-                        "Back to Dashboard");
-
-        backButton.addActionListener(
-                e -> showPage("DASHBOARD"));
-
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        descriptionLabel.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
-
-        messageLabel.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
-
-        backButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        card.add(titleLabel);
-        card.add(Box.createVerticalStrut(15));
-        card.add(descriptionLabel);
-        card.add(Box.createVerticalStrut(12));
-        card.add(messageLabel);
-        card.add(Box.createVerticalStrut(25));
-        card.add(backButton);
-
-        panel.add(card);
-
-        return panel;
-    }
-
 
     public void showPage(String pageName) {
 
@@ -540,38 +485,38 @@ public class AdminDashboardView extends JPanel {
 
             productManagementPanel.loadProducts();
         }
+
         if ("INVENTORY".equals(pageName)) {
 
             inventoryManagementPanel.loadInventory();
         }
+
         if ("ORDERS".equals(pageName)) {
 
             orderManagementPanel.loadOrders();
         }
-    }
 
+        if ("INVOICES".equals(pageName)) {
+
+            adminInvoicePanel.loadInvoices();
+        }
+    }
 
     private String getPageTitle(String pageName) {
 
         return switch (pageName) {
 
-            case "DASHBOARD" ->
-                    "Administrator Dashboard";
+            case "DASHBOARD" -> "Administrator Dashboard";
 
-            case "PRODUCTS" ->
-                    "Manage Products";
+            case "PRODUCTS" -> "Manage Products";
 
-            case "INVENTORY" ->
-                    "Inventory Management";
+            case "INVENTORY" -> "Inventory Management";
 
-            case "ORDERS" ->
-                    "Manage Orders";
+            case "ORDERS" -> "Manage Orders";
 
-            case "INVOICES" ->
-                    "Invoice Management";
+            case "INVOICES" -> "Invoice Management";
 
-            default ->
-                    "Administrator Dashboard";
+            default -> "Administrator Dashboard";
         };
     }
 
