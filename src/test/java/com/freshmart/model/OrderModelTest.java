@@ -1,3 +1,4 @@
+
 package com.freshmart.model;
 
 import org.junit.jupiter.api.AfterEach;
@@ -10,9 +11,15 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -682,5 +689,308 @@ class OrderModelTest {
     void shouldReturnNullForMissingOrder() throws SQLException {
 
         assertNull(orderModel.findById("INVALID-ORDER"));
+    }
+
+    @Test
+    void shouldRollbackCancellationWhenStockRestorationFails()
+            throws SQLException {
+
+        Product secondProduct = createProduct(
+                ProductCategory.VEGETABLES, 20);
+
+        List<Product> sortedProducts = new ArrayList<>(
+                List.of(product, secondProduct));
+
+        sortedProducts.sort(
+                Comparator.comparing(Product::getProductId));
+
+        Product first = sortedProducts.get(0);
+        Product second = sortedProducts.get(1);
+
+        Order order = orderModel.placeOrder(
+                customer.getUserId(),
+                List.of(
+                        createItem(first, 4),
+                        createItem(second, 4)
+                ),
+                LocalDate.now().plusDays(1),
+                DeliveryTimeSlot.MORNING
+        );
+
+        InvoiceModel invoiceModel = new InvoiceModel();
+
+        Invoice originalInvoice =
+                invoiceModel.findByOrderId(order.getOrderId());
+
+        assertNotNull(originalInvoice);
+
+        assertEquals(16, productModel.findById(
+                first.getProductId()).getStockQuantity());
+
+        assertEquals(16, productModel.findById(
+                second.getProductId()).getStockQuantity());
+
+        // Force the second stock restoration to exceed the INT limit.
+        productModel.updateStock(
+                second.getProductId(), Integer.MAX_VALUE);
+
+        SQLException exception = assertThrows(
+                SQLException.class,
+                () -> orderModel.cancelOrder(
+                        order.getOrderId(),
+                        customer.getUserId()));
+
+        assertEquals(1264, exception.getErrorCode());
+
+        assertEquals(16, productModel.findById(
+                first.getProductId()).getStockQuantity());
+
+        assertEquals(Integer.MAX_VALUE,
+                productModel.findById(
+                        second.getProductId()).getStockQuantity());
+
+        Order savedOrder =
+                orderModel.findById(order.getOrderId());
+
+        assertNotNull(savedOrder);
+
+        assertEquals(OrderStatus.PENDING,
+                savedOrder.getStatus());
+
+        Invoice savedInvoice =
+                invoiceModel.findByOrderId(order.getOrderId());
+
+        assertNotNull(savedInvoice);
+
+        assertEquals(originalInvoice.getInvoiceId(),
+                savedInvoice.getInvoiceId());
+
+        assertEquals(originalInvoice.getFinalAmount(),
+                savedInvoice.getFinalAmount());
+    }
+
+    @Test
+    void shouldPreventOversellingDuringConcurrentOrders()
+            throws Exception {
+
+        productModel.updateStock(
+                product.getProductId(), 10);
+
+        Customer secondCustomer = createCustomer();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        ExecutorService executor =
+                Executors.newFixedThreadPool(2);
+
+        try {
+
+            Future<Boolean> firstResult = executor.submit(
+                    () -> attemptConcurrentOrder(
+                            customer.getUserId(), ready, start));
+
+            Future<Boolean> secondResult = executor.submit(
+                    () -> attemptConcurrentOrder(
+                            secondCustomer.getUserId(), ready, start));
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+
+            start.countDown();
+
+            boolean firstSucceeded =
+                    firstResult.get(60, TimeUnit.SECONDS);
+
+            boolean secondSucceeded =
+                    secondResult.get(60, TimeUnit.SECONDS);
+
+            assertNotEquals(firstSucceeded, secondSucceeded);
+
+            assertEquals(4, getStock());
+
+            List<Order> firstOrders =
+                    orderModel.getOrdersByCustomer(
+                            customer.getUserId());
+
+            List<Order> secondOrders =
+                    orderModel.getOrdersByCustomer(
+                            secondCustomer.getUserId());
+
+            assertEquals(firstSucceeded ? 1 : 0,
+                    firstOrders.size());
+
+            assertEquals(secondSucceeded ? 1 : 0,
+                    secondOrders.size());
+
+            Order successfulOrder = firstSucceeded
+                    ? firstOrders.getFirst()
+                    : secondOrders.getFirst();
+
+            assertEquals(6, successfulOrder.getItems()
+                    .getFirst().getQuantity());
+
+            Invoice invoice = new InvoiceModel()
+                    .findByOrderId(successfulOrder.getOrderId());
+
+            assertNotNull(invoice);
+
+            assertEquals(StockStatus.LOW_STOCK,
+                    productModel.findById(
+                            product.getProductId()).getStockStatus());
+
+        } finally {
+
+            start.countDown();
+
+            executor.shutdownNow();
+
+            assertTrue(executor.awaitTermination(
+                    60, TimeUnit.SECONDS));
+        }
+    }
+
+    private boolean attemptConcurrentOrder(
+            String customerId,
+            CountDownLatch ready,
+            CountDownLatch start) throws Exception {
+
+        ready.countDown();
+
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException(
+                    "Concurrent order test did not start.");
+        }
+
+        try {
+
+            new OrderModel().placeOrder(
+                    customerId,
+                    List.of(createItem(product, 6)),
+                    LocalDate.now().plusDays(1),
+                    DeliveryTimeSlot.MORNING
+            );
+
+            return true;
+
+        } catch (IllegalArgumentException exception) {
+
+            String message = exception.getMessage();
+
+            if (message == null ||
+                    (!message.contains(
+                            "is not available for ordering.") &&
+                            !message.contains("Insufficient stock"))) {
+
+                throw exception;
+            }
+
+            return false;
+        }
+    }
+
+    @Test
+    void shouldPreventDuplicateConcurrentCancellation()
+            throws Exception {
+
+        Order order = placeOrder(4);
+
+        assertEquals(16, getStock());
+
+        Invoice originalInvoice = new InvoiceModel()
+                .findByOrderId(order.getOrderId());
+
+        assertNotNull(originalInvoice);
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        ExecutorService executor =
+                Executors.newFixedThreadPool(2);
+
+        try {
+
+            Future<Boolean> firstResult = executor.submit(
+                    () -> attemptConcurrentCancellation(
+                            order.getOrderId(), ready, start));
+
+            Future<Boolean> secondResult = executor.submit(
+                    () -> attemptConcurrentCancellation(
+                            order.getOrderId(), ready, start));
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+
+            start.countDown();
+
+            boolean firstSucceeded =
+                    firstResult.get(60, TimeUnit.SECONDS);
+
+            boolean secondSucceeded =
+                    secondResult.get(60, TimeUnit.SECONDS);
+
+            assertNotEquals(firstSucceeded, secondSucceeded);
+
+            assertEquals(20, getStock());
+
+            assertEquals(OrderStatus.CANCELLED,
+                    orderModel.findById(
+                            order.getOrderId()).getStatus());
+
+            Invoice invoice = new InvoiceModel()
+                    .findByOrderId(order.getOrderId());
+
+            assertNotNull(invoice);
+
+            assertEquals(originalInvoice.getInvoiceId(),
+                    invoice.getInvoiceId());
+
+            assertEquals(originalInvoice.getFinalAmount(),
+                    invoice.getFinalAmount());
+
+            assertEquals(OrderStatus.CANCELLED,
+                    invoice.getOrder().getStatus());
+
+        } finally {
+
+            start.countDown();
+
+            executor.shutdownNow();
+
+            assertTrue(executor.awaitTermination(
+                    60, TimeUnit.SECONDS));
+        }
+    }
+
+    private boolean attemptConcurrentCancellation(
+            String orderId,
+            CountDownLatch ready,
+            CountDownLatch start) throws Exception {
+
+        ready.countDown();
+
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException(
+                    "Concurrent cancellation test did not start.");
+        }
+
+        try {
+
+            new OrderModel().cancelOrder(
+                    orderId, customer.getUserId());
+
+            return true;
+
+        } catch (IllegalStateException exception) {
+
+            Order savedOrder =
+                    orderModel.findById(orderId);
+
+            if (savedOrder == null ||
+                    savedOrder.getStatus() != OrderStatus.CANCELLED) {
+
+                throw exception;
+            }
+
+            return false;
+        }
     }
 }
